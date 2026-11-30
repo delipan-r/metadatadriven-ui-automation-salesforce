@@ -13,16 +13,17 @@
 <pre>node --version
 npm.cmd --version
 npm.cmd ci</pre>
-<p>Offline validation needs no Salesforce login. To run a browser preview or a Save, also install Playwright's Chromium browser:</p>
-<pre>npx.cmd playwright install chromium</pre>
+<p>Offline validation needs no Salesforce login. Live setup installs Playwright Chromium for preview and Save.</p>
 <h3>2. Authorize live access</h3>
 <p>Live review and browser runs require Salesforce CLI, API access, and the approved test user in the pinned Developer Edition org. The user must be able to read the relevant metadata and records; Save also needs create and field permissions. The browser runner expects the Master record type.</p>
 <pre>sf.cmd --version</pre>
 <p>If <code>dev-ui</code> is already authorized for the intended user, skip login. Otherwise replace <code>YOUR-DOMAIN</code> below with the approved org's My Domain and sign in through the browser. Assigning the alias to a different org does not change the runner's target.</p>
-<pre>sf.cmd org login web --instance-url https://YOUR-DOMAIN.my.salesforce.com --alias dev-ui</pre>
+<pre>$origin = 'https://YOUR-DOMAIN.my.salesforce.com'
+sf.cmd org login web --instance-url $origin --alias dev-ui</pre>
 <p>Never put passwords, tokens or authenticated browser URLs in scenarios or plans.</p>
-<h3>3. Fetch object names</h3>
-<p>On a fresh clone, copy <code>metadata/inventory.example.json</code> to <code>metadata/dev-ui.json</code> for offline use. For live runs, first set the approved org ID, user ID, locale and local My Domain file as described in the README. Then refresh the app's object tabs:</p>
+<h3>3. Capture the target and fetch object names</h3>
+<pre>npm.cmd run setup:live -- --origin $origin</pre>
+<p>Use your approved My Domain and designated test user. Setup captures the authenticated org ID, user ID, locale and app tabs, checks existing pins, and installs Chromium. To refresh object names later:</p>
 <pre>npm.cmd run metadata:app -- --org dev-ui --app Salesfroce_Demp_App --fixture metadata/dev-ui.json</pre>
 <p><b>Expected:</b> the command lists the app's accessible object tabs and writes their names to the fixture. It does not fetch field details or change Salesforce records.</p>
 <footer>Next: <a href="#existing">run the included test</a> or <a href="#how-to-add-new-tests">create a new test</a>. <code>npm.cmd test</code> runs the framework's regression suite, not an authored Salesforce scenario.</footer></section>

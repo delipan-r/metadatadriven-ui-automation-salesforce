@@ -8,6 +8,36 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { discoverScenario, type MetadataReader } from '../src/metadata/discover.ts';
 
+test('live setup captures authenticated context and never replaces an existing approval', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'target-setup-'));
+  const origin = 'https://fixture.my.salesforce.com';
+  const fixture = 'metadata/dev-ui.json';
+  const cli = fileURLToPath(new URL('../src/runner/app-fixture-cli.ts', import.meta.url));
+  const run = (user: string, instanceUrl = origin) => {
+    const mock = `import { Org } from ${JSON.stringify(import.meta.resolve('@salesforce/core'))};
+      Org.create = async () => ({ getConnection: () => ({instanceUrl:${JSON.stringify(instanceUrl)}, version:'60.0', request: async path => {
+        if(path.endsWith('/userinfo')) return {organization_id:'fixture-org',user_id:${JSON.stringify(user)},locale:'fr_CA'};
+        if(path.includes('/apps?')) return {apps:[{developerName:'Example',appId:'abc'}]};
+        if(path.includes('/apps/abc?')) return {developerName:'Example',label:'Example',navItems:[{objectApiName:'Account'}]};
+        throw Error('Unexpected request');
+      }}) });`;
+    return spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(mock)}`, cli, '--setup', '--org', 'dev-ui', '--app', 'Example', '--fixture', fixture, '--origin', origin], { cwd: root, encoding: 'utf8' });
+  };
+  try {
+    await mkdir(join(root, 'metadata'));
+    assert.equal(run('tester', 'https://wrong.my.salesforce.com').status, 1);
+    assert.deepEqual(await readdir(join(root, 'metadata')), []);
+    const first = run('tester');
+    assert.equal(first.status, 0, first.stderr);
+    const bytes = await readFile(join(root, fixture), 'utf8');
+    assert.deepEqual(JSON.parse(bytes), { schemaVersion: 2, context: { org: 'fixture-org', principal: 'tester', locale: 'fr_CA' }, objects: ['Account'] });
+    assert.equal((await readFile(join(root, 'metadata/dev-ui.origin.txt'), 'utf8')).trim(), origin);
+    assert.equal(run('tester').status, 0);
+    assert.match(run('different-user').stderr, /Fixture target differs/);
+    assert.equal(await readFile(join(root, fixture), 'utf8'), bytes);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test('only describes scenario objects and reads each requested record-type picklist once', async () => {
   const calls: string[] = [];
   const reader: MetadataReader = {

@@ -63,7 +63,7 @@ Pass both `-Scenario` and `-TestId` for this example: the wrapper's built-in def
 
 | File | Who maintains it and who reads it |
 | --- | --- |
-| [inventory.example.json](../metadata/inventory.example.json) | **Inventory, `schemaVersion: 2`.** Copy to the ignored `metadata/dev-ui.json` for live setup. The app refresh command writes configured object names and preserves the pinned context. `org` is the organization ID, `principal` is the user ID, and `locale` is the user's locale. The browser runner also requires the ignored `metadata/dev-ui.origin.txt`. |
+| [inventory.example.json](../metadata/inventory.example.json) | **Inventory, `schemaVersion: 2`.** Public offline example. For live runs `setup:live` captures org ID, user ID (`principal`), locale and app tabs in the ignored `metadata/dev-ui.json`, and pins the approved My Domain in `metadata/dev-ui.origin.txt`. Subsequent app refreshes preserve the pinned context. |
 | [example.json](../metadata/example.json) | **Detailed snapshot, `schemaVersion: 1`.** Local example of object and field metadata for offline validation. Unlike the inventory, it can describe kinds, lookup targets and picklist choices. It is not an authority for live execution. |
 | [cutover-english-V1.txt](../scenarios/headed/cutover-english-V1.txt) | **Author-edited input.** Controlled-English instructions for the ten-step scenario. The filename suffix does not select the plan format or the test ID. |
 | `test-plans/<test-id>.json` | **Generated execution plan, `version: 3`.** One ignored local baseline per stable test ID, containing approved intent and derived field hints. Review generates it; authors edit the English instead. Do not put secrets into authored values: those values appear in the plan. |

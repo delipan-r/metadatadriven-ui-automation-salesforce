@@ -28,25 +28,19 @@ $origin = 'https://YOUR-DOMAIN.my.salesforce.com'
 & $sf data query --target-org dev-ui --query 'SELECT Id FROM Organization LIMIT 1'
 ```
 
-Check the returned `Id` against the org you are authorized to test. This query confirms connectivity and the organization ID, **not** the signed-in user ID or locale. Confirm those separately with your Salesforce administrator. Live review needs API and metadata access; browser Save also needs create and field permissions on the target objects.
+Check the returned `Id` against the org you are authorized to test and make sure you signed in as the designated test user. Setup captures that user's ID and locale automatically. Live review needs API and metadata access; browser Save also needs create and field permissions on the target objects.
 
-**2. Configure the local pins and browser.** Create the files only if missing; do not overwrite existing approvals:
+**2. Configure the target and browser.** In the same PowerShell window, run:
 
 ```powershell
-if (-not (Test-Path metadata/dev-ui.json)) {
-	Copy-Item metadata/inventory.example.json metadata/dev-ui.json
-}
-if (-not (Test-Path metadata/dev-ui.origin.txt)) {
-	Set-Content metadata/dev-ui.origin.txt -Value $origin -Encoding ascii
-}
-npx.cmd playwright install chromium
+npm.cmd run setup:live -- --origin $origin
 ```
 
-In `metadata/dev-ui.json`, set `context.org`, `context.principal`, and `context.locale` to the approved org ID, user ID, and locale. Check that `metadata/dev-ui.origin.txt` contains only the approved origin. Both files and generated plans are ignored by Git. Never use an authenticated handoff URL or token as the origin.
+On first setup, the command checks that `dev-ui` is connected to the approved My Domain, reads the org ID, user ID and locale from Salesforce, and fetches the app's object names. It creates the ignored local inventory and origin files, then installs Playwright Chromium. No JSON editing or record creation is needed. Rerunning setup checks existing pins rather than overwriting them. If a target differs, check your alias and signed-in user before proceeding. Use only a bare My Domain origin, never a token or authenticated handoff URL.
 
 ## Run a scenario from PowerShell
 
-**1. Fetch object names.** After setup (and when the app tabs change), refresh the local inventory. `Salesfroce_Demp_App` is the example app's exact developer name; use the corresponding name for your app.
+**1. Refresh object names when needed.** First-time setup already fetches the tabs for `Salesfroce_Demp_App`. Skip this command unless you need to refresh the inventory, for example after app navigation changes.
 
 ```powershell
 npm.cmd run metadata:app -- --org dev-ui --app Salesfroce_Demp_App --fixture metadata/dev-ui.json

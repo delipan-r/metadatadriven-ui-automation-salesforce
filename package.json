@@ -8,6 +8,8 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "setup:live": "node src/runner/app-fixture-cli.ts --setup --org dev-ui --app Salesfroce_Demp_App --fixture metadata/dev-ui.json",
+    "postsetup:live": "playwright install chromium",
     "metadata:app": "node src/runner/app-fixture-cli.ts",
     "review": "node src/runner/discover-cli.ts --org dev-ui",
     "discover": "node src/runner/discover-cli.ts",
