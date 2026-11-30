@@ -1,0 +1,15 @@
+Test: Cutover readiness across planning, migration, and archive
+
+Create a Project named "NPL457-Planning" with status "Open".
+Create a Project named "NPL457-Migration" with status "In Progress".
+Create a Project named "NPL457-Archive" with status "Completed".
+
+Create a Requirement named "NPL457-Approve mapping" for Project "NPL457-Planning".
+Create a Requirement named "NPL457-Reconcile balances" for Project "NPL457-Migration".
+Create a Requirement named "NPL457-Retrieve archive" for Project "NPL457-Archive".
+
+Create a Defect named "NPL457-Mapping label typo" for Requirement "NPL457-Approve mapping" with severity "Low".
+Create a Defect named "NPL457-Archive search misses reference" for Requirement "NPL457-Retrieve archive" with severity "Medium".
+Create a Defect named "NPL457-Rounding mismatch" for Requirement "NPL457-Reconcile balances" with severity "High".
+Create a Defect named "NPL457-Opening balances missing" for Requirement "NPL457-Reconcile balances" with severity "Critical".
+Set its description to "The migration reports success, but opening balances are missing for every account in the imported batch."

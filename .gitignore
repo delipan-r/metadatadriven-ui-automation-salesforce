@@ -1,0 +1,13 @@
+node_modules/
+reports/
+test-plans/
+playwright/.auth/
+.env
+.env.*
+/metadata/dev-ui.json
+/metadata/dev-ui.origin.txt
+.sf/
+.sfdx/
+test-results/
+playwright-report/
+*.log

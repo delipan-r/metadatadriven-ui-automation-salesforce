@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "context": { "org": "offline-example", "principal": "example-author", "locale": "en-US" },
+  "objects": {
+    "Account": { "recordType": "Master", "createFields": { "Name": { "type": "text", "label": "Account Name" } } },
+    "D_Project__c": { "recordType": "Master", "createFields": { "Name": { "type": "text", "label": "Project Name" } } },
+    "D_Requirement__c": { "recordType": "Master", "createFields": {
+      "Name": { "type": "text", "label": "Requirement Name" }, "Project__c": { "type": "lookup", "label": "Project", "targets": ["D_Project__c"] }
+    } },
+    "D_Defect__c": { "recordType": "Master", "createFields": {
+      "Name": { "type": "text", "label": "Defect Name" }, "Severity__c": { "type": "picklist", "label": "Severity", "values": ["Critical", "Normal"] },
+      "Requirement__c": { "type": "lookup", "label": "Requirement", "targets": ["D_Requirement__c"] }
+    } }
+  }
+}

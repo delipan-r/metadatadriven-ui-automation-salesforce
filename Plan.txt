@@ -1,0 +1,476 @@
+Below is a GitHub Copilot / Copilot Workspace implementation prompt designed for a real engineering initiative, not just code generation.
+
+Prompt: Design and Implement a Salesforce Metadata-Driven UI Automation Framework
+Background
+
+I am building a Proof of Concept (POC) for a Salesforce automation platform inspired by Qualitia's metadata-driven automation approach.
+
+The target Salesforce environment is a Salesforce Developer Org running Lightning Experience.
+
+The solution must support scalable UI test automation without hardcoded XPath locators.
+
+The primary business goal is to automatically discover Salesforce metadata, generate a reusable object repository, dynamically resolve UI locators, and enable automated creation and validation of Salesforce records.
+
+Existing Salesforce Configuration
+
+The following custom objects have already been created:
+
+Custom Objects
+D_Project__c
+D_Requirement__c
+D_Defect__c
+
+Relationships
+D_Project__c
+  |
+  +-- D_Requirement__c
+
+D_Requirement__c
+  |
+  +-- D_Defect__c
+
+Example Fields
+
+D_Project__c
+
+Name
+Status__c
+Description__c
+
+
+D_Requirement__c
+
+Name
+Priority__c
+Project__c (Lookup)
+
+
+D_Defect__c
+
+Name
+Severity__c
+Requirement__c (Lookup)
+
+Business Problem
+
+Traditional UI automation frameworks directly store Selenium or Playwright locators, causing failures whenever Salesforce Lightning changes.
+
+Examples of bad practices:
+
+//*[@id='1234']
+
+/html/body/div/div/div
+
+.slds-abc123
+
+
+These locators break frequently after:
+
+Salesforce seasonal releases
+Page layout modifications
+Sandbox refreshes
+Dynamic rendering changes
+
+The framework should instead use Salesforce metadata as the system of record.
+
+Vision
+
+Create a metadata-driven automation framework.
+
+Architecture:
+
+Salesforce Org
+      |
+      V
+Metadata API
+Tooling API
+REST API
+      |
+      V
+Metadata Extractor
+      |
+      V
+Metadata Repository
+      |
+      V
+Locator Resolution Engine
+      |
+      V
+Playwright Automation Layer
+      |
+      V
+Business Test Cases
+
+Expected Solution Components
+Component 1 - Salesforce Metadata Extractor
+
+Build a service that connects to Salesforce and retrieves metadata using:
+
+APIs
+REST Describe API
+Tooling API
+Metadata API (optional future enhancement)
+
+Extract
+
+For every object:
+
+{
+  "objectApiName": "",
+  "objectLabel": "",
+  "fields": []
+}
+
+
+For every field:
+
+{
+  "apiName": "",
+  "label": "",
+  "type": "",
+  "required": true,
+  "picklistValues": []
+}
+
+
+Capture:
+
+Object Name
+Object Label
+Field API Name
+Field Label
+Field Type
+Required Flag
+Picklist Values
+Lookup Relationships
+Master-Detail Relationships
+
+Component 2 - Metadata Repository
+
+Design a repository structure.
+
+Example:
+
+metadata/
+|
+├── objects/
+│   ├── D_Project.json
+│   ├── D_Requirement.json
+│   └── D_Defect.json
+│
+├── relationships.json
+│
+├── picklists.json
+│
+└── metadata-version.json
+
+
+Example object file:
+
+{
+  "objectApiName": "D_Defect__c",
+  "label": "Defect",
+  "fields": [
+    {
+      "apiName": "Severity__c",
+      "label": "Severity",
+      "type": "Picklist"
+    }
+  ]
+}
+
+Component 3 - Relationship Repository
+
+Build relationship mapping.
+
+Example:
+
+{
+  "D_Project__c": {
+    "children": [
+      "D_Requirement__c"
+    ]
+  },
+  "D_Requirement__c": {
+    "children": [
+      "D_Defect__c"
+    ]
+  }
+}
+
+Component 4 - Locator Resolution Engine
+
+Important:
+
+DO NOT store absolute locators.
+
+Store metadata only.
+
+Generate locators dynamically.
+
+Priority order:
+
+Priority 1
+[name='FieldAPI']
+
+Priority 2
+[aria-label='Field Label']
+
+Priority 3
+label:has-text('Field Label')
+
+Priority 4
+
+Lightning component fallback
+
+lightning-input
+lightning-combobox
+lightning-textarea
+
+
+Build:
+
+getLocator(
+   objectName,
+   fieldApiName
+)
+
+
+Example:
+
+getLocator(
+    "D_Defect__c",
+    "Severity__c"
+)
+
+
+Returns:
+
+[
+  "[name='Severity__c']",
+  "[aria-label='Severity']",
+  "label:has-text('Severity')"
+]
+
+Component 5 - Playwright Automation Layer
+
+Use:
+
+Playwright
+TypeScript
+Page Object Model
+
+
+Create:
+
+BaseSalesforcePage
+
+Capabilities:
+
+fillField()
+selectPicklist()
+saveRecord()
+deleteRecord()
+openRecord()
+
+ProjectPage
+createProject()
+updateProject()
+searchProject()
+
+RequirementPage
+createRequirement()
+openRequirement()
+
+DefectPage
+createDefect()
+updateDefect()
+
+Dynamic Field Population
+
+Instead of:
+
+page.locator("#abc")
+
+
+Use:
+
+locatorEngine.getLocator(
+   objectName,
+   fieldName
+)
+
+Component 6 - Automation DSL
+
+Create a business-readable automation format.
+
+Example:
+
+{
+  "testCase": "Create Defect",
+  "steps": [
+    {
+      "action": "CreateProject",
+      "name": "Automation POC"
+    },
+    {
+      "action": "CreateRequirement",
+      "name": "Login Requirement"
+    },
+    {
+      "action": "CreateDefect",
+      "name": "Save Failure",
+      "severity": "Critical"
+    }
+  ]
+}
+
+
+Engine converts DSL into Playwright actions.
+
+Component 7 - Metadata Refresh Service
+
+Build a scheduled metadata synchronization service.
+
+Capabilities:
+
+Compare metadata versions
+Detect new fields
+Detect removed fields
+Detect renamed labels
+Update repository automatically
+
+
+Generate reports:
+
+{
+  "addedFields": [],
+  "removedFields": [],
+  "changedFields": []
+}
+
+Non-Functional Requirements
+Scalability
+
+Support:
+
+100+ Objects
+1000+ Fields
+
+
+without framework redesign.
+
+Maintainability
+
+No locator updates required when:
+
+Field Label changes
+Page Layout changes
+New picklist value added
+
+Versioning
+
+Store metadata in Git.
+
+Example:
+
+metadata/
+
+
+committed to source control.
+
+Extensibility
+
+Future support for:
+
+Sales Cloud
+Service Cloud
+Experience Cloud
+Custom Lightning Apps
+Qualitia Integration
+Agentic AI Test Generation
+
+Deliverables
+
+Generate:
+
+1. High-Level Architecture
+
+Include:
+
+Components
+Data Flow
+Class Diagram
+Sequence Diagram
+
+2. Folder Structure
+
+Example:
+
+src/
+|
+├── metadata/
+├── extractor/
+├── repository/
+├── locator-engine/
+├── pages/
+├── tests/
+├── dsl/
+└── reports/
+
+3. Detailed Design
+
+For every module:
+
+Purpose
+Responsibilities
+Interfaces
+Dependencies
+Error Handling
+Logging Strategy
+Configuration Model
+
+4. TypeScript Skeleton Code
+
+Generate starter implementations for:
+
+SalesforceMetadataExtractor
+MetadataRepository
+LocatorEngine
+BaseSalesforcePage
+ProjectPage
+RequirementPage
+DefectPage
+TestExecutionEngine
+
+5. Sample End-to-End Scenario
+
+Implement:
+
+Create Project
+Create Requirement
+Create Defect
+Verify Relationship Chain
+Update Defect Severity
+Delete Records
+
+
+using metadata-driven locators only.
+
+6. Enterprise Recommendations
+
+Provide guidance for:
+
+Authentication
+Secrets Management
+CI/CD
+GitHub Actions
+Azure DevOps
+Parallel Execution
+Reporting
+Test Data Management
+Self-Healing Locators
+AI-Assisted Test Generation
+
+
+Design this as if it will eventually become an enterprise-grade Salesforce automation accelerator comparable to Qualitia's metadata-driven automation platform.

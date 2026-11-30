@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salesforce UI Testing Guide</title>
+<style>
+:root{--ink:#183038;--teal:#11645a;--rule:#b6c9c6;--code:#edf4f2}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.48 'Segoe UI',sans-serif}main{max-width:850px;margin:auto;padding:24px}.page{border-top:4px solid var(--teal);padding-top:12px;margin-bottom:40px}header p{margin:0;color:var(--teal);font-weight:650}h1,h2{font:700 2rem/1.12 Georgia,serif;margin:.4em 0}h3{font-size:1.1rem;margin:1.2em 0 .3em}p{margin:.45em 0 .75em}pre{background:var(--code);border-left:3px solid var(--teal);padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.45 Consolas,monospace}code{overflow-wrap:anywhere}a{color:var(--teal)}dt{font-weight:700}dd{margin:0 0 .7em}.warning{border-left:3px solid #a55718;padding-left:10px}footer{margin-top:18px;border-top:1px solid var(--rule);padding-top:6px;font-size:.9em}
+@page{size:A4;margin:16mm}@media print{body{font-size:11pt}main{max-width:none;padding:0}.page{margin:0}.page+.page{break-before:page}pre{font-size:9.4pt;break-inside:avoid}h3{break-after:avoid}header p{font-size:10pt}}
+@media print{#setup{font-size:10.5pt;line-height:1.35}#setup h3{margin:12px 0 3px}#setup p{margin:4px 0 7px}#setup pre{margin:6px 0;padding:7px 12px}#setup footer{margin-top:12px}}
+</style></head><body><main>
+<section class="page" id="setup"><header><p>TESTER RUNBOOK &nbsp; / &nbsp; 01 &nbsp; SETUP</p><h1>Salesforce UI Testing Guide</h1></header>
+<p>Write a business scenario in English, check what the framework understood, and decide whether to create records in Lightning. Run the commands in Windows PowerShell from the project root, the folder containing <code>package.json</code>.</p>
+<h3>1. Install the local tools</h3>
+<p>Install Node.js 24 or later with npm. Check the versions, then install the project's locked dependencies:</p>
+<pre>node --version
+npm.cmd --version
+npm.cmd ci</pre>
+<p>Offline validation needs no Salesforce login. To run a browser preview or a Save, also install Playwright's Chromium browser:</p>
+<pre>npx.cmd playwright install chromium</pre>
+<h3>2. Authorize live access</h3>
+<p>Live review and browser runs require Salesforce CLI, API access, and the approved test user in the pinned Developer Edition org. The user must be able to read the relevant metadata and records; Save also needs create and field permissions. The browser runner expects the Master record type.</p>
+<pre>sf.cmd --version</pre>
+<p>If <code>dev-ui</code> is already authorized for the intended user, skip login. Otherwise replace <code>YOUR-DOMAIN</code> below with the approved org's My Domain and sign in through the browser. Assigning the alias to a different org does not change the runner's target.</p>
+<pre>sf.cmd org login web --instance-url https://YOUR-DOMAIN.my.salesforce.com --alias dev-ui</pre>
+<p>Never put passwords, tokens or authenticated browser URLs in scenarios or plans.</p>
+<h3>3. Fetch object names</h3>
+<p>On a fresh clone, copy <code>metadata/inventory.example.json</code> to <code>metadata/dev-ui.json</code> for offline use. For live runs, first set the approved org ID, user ID, locale and local My Domain file as described in the README. Then refresh the app's object tabs:</p>
+<pre>npm.cmd run metadata:app -- --org dev-ui --app Salesfroce_Demp_App --fixture metadata/dev-ui.json</pre>
+<p><b>Expected:</b> the command lists the app's accessible object tabs and writes their names to the fixture. It does not fetch field details or change Salesforce records.</p>
+<footer>Next: <a href="#existing">run the included test</a> or <a href="#how-to-add-new-tests">create a new test</a>. <code>npm.cmd test</code> runs the framework's regression suite, not an authored Salesforce scenario.</footer></section>
+
+<section class="page" id="existing"><header><p>TESTER RUNBOOK &nbsp; / &nbsp; 02 &nbsp; EXISTING TEST</p><h2>Run the included cutover test</h2></header>
+<p>This scenario describes three Projects, three Requirements and four Defects. Keep the same PowerShell window open for these commands.</p>
+<h3>1. Select the scenario and its reviewed ID</h3>
+<pre>$scenario = 'scenarios/headed/cutover-english-V1.txt'
+$id = 'cutover-english-455'</pre>
+<h3>2. Validate offline</h3>
+<pre>npm.cmd run validate -- metadata/dev-ui.json $scenario</pre>
+<p><b>Expected:</b> ten steps and an inventory fingerprint. This checks the English instructions and app object membership. The names-only inventory cannot confirm current field access or picklist choices.</p>
+<h3>3. Review against the live org</h3>
+<pre>npm.cmd run review -- --scenario $scenario --test-id $id</pre>
+<p>Read the printed names, statuses, severities and parent links. For example, the final Critical Defect should belong to the Requirement named <b>NPL457-Reconcile balances</b>. Review reads current metadata and compares the result with <code>test-plans/cutover-english-455.json</code>. It may refresh that local file; it does not open a browser or save records.</p>
+<h3>4. Preview the first form</h3>
+<pre>.\scripts\run-plan.ps1 -Scenario $scenario -TestId $id -Headed</pre>
+<p>Pass both arguments: the wrapper defaults target a different scenario. If checks pass, Chromium fills the first Project form and cancels it. <code>-Headed</code> shows the window; it does not enable Save.</p>
+<p class="warning"><b>If a name already exists, stop.</b> The runner checks all planned names, even for preview. Do not delete existing records or replay this sample with Save. Use the new-test example on the next page with unused names.</p></section>
+
+<section class="page" id="how-to-add-new-tests"><header><p>TESTER RUNBOOK &nbsp; / &nbsp; 03 &nbsp; NEW TEST</p><h2>Create a linked-record test</h2></header>
+<h3>1. Write the English scenario</h3>
+<p>In VS Code, create <code>scenarios/headed/billing-signoff.txt</code>. Use the example below. Replace <code>BILL-001</code> everywhere with an unused prefix, including in parent references. Each instruction is one line in the file, even when it wraps on this page.</p>
+<pre id="billing-example">Test: Billing release sign-off
+Create a Project named "BILL-001 Release" with status "In Progress".
+Create a Requirement named "BILL-001 Sign-off" for Project "BILL-001 Release".
+Create a critical Defect named "BILL-001 Missing total" for Requirement "BILL-001 Sign-off".
+Set its description to "The billing total is missing from the approval screen."</pre>
+<p>Declare parents first, using exact quoted names. The final instruction sets a field on the preceding Defect; it does not create a fourth record. You do not need selectors, Salesforce API names or a JSON file.</p>
+<h3>2. Choose a new test ID and validate</h3>
+<pre>$scenario = 'scenarios/headed/billing-signoff.txt'
+$id = 'billing-signoff-001'
+npm.cmd run validate -- metadata/dev-ui.json $scenario</pre>
+<p>Choose an unused ID for your new test. Expect <b>three steps</b>. A test ID identifies a local baseline; it does not make record names unique in Salesforce.</p>
+<h3>3. Review the intent and preview</h3>
+<pre>npm.cmd run review -- --scenario $scenario --test-id $id</pre>
+<p>Before continuing, confirm the Project is <b>In Progress</b>, the Requirement points to that Project, and the <b>Critical</b> Defect includes the description and points to the Requirement. A successful first review creates the local baseline for this ID. Never edit it by hand.</p>
+<pre>.\scripts\run-plan.ps1 -Scenario $scenario -TestId $id -Headed</pre>
+<p>Preview exercises only the Project form. Stop here for a walkthrough without Salesforce writes, or continue with the same variables to the next page.</p></section>
+
+<section class="page" id="save"><header><p>TESTER RUNBOOK &nbsp; / &nbsp; 04 &nbsp; OPTIONAL LIVE WRITE</p><h2>Save and verify the new test</h2></header>
+<p class="warning"><b>This command creates real records.</b> Use it only when authorized to retain the three records in <code>dev-ui</code>. Confirm that <code>$scenario</code> and <code>$id</code> still refer to the new billing test you just reviewed, not the included cutover.</p>
+<pre>.\scripts\run-plan.ps1 -Scenario $scenario -TestId $id -Headed -Save</pre>
+<h3>What a pass means</h3>
+<p>The runner refreshes metadata, checks the matching baseline and submits each step once. For each Save, it captures the record ID, reads that record through the Salesforce API, and compares every supplied field. For a lookup it compares the stored parent ID, not the name shown in the form.</p>
+<p>Look for a <code>Verified</code> line for each of the three records, followed by <code>Verified 3 saved records. Records retained in dev-ui.</code> A successful preview alone is not evidence that a Save will pass.</p>
+<h3>If the run stops</h3>
+<dl><dt>Invalid value or parent</dt><dd>Check the reported line. Use one of the live picklist choices and confirm the exact parent name appeared earlier with the correct object type.</dd>
+<dt>Authorization or target mismatch</dt><dd>Check that the alias is authorized for the intended org and user. Do not bypass the pins or reuse an old plan after a failed review.</dd>
+<dt>Review required</dt><dd>Compatible label changes can refresh a plan. Changes to record values, links, record types, field kinds or target cannot silently replace approved intent. Correct an accidental edit, or use a new ID and review an intentional change.</dd>
+<dt>Save may have committed</dt><dd>Stop and inspect Salesforce, including earlier verified records and the failed step. A lost acknowledgement is not proof that nothing was saved. Do not rerun blindly or delete records by name. The runner does not roll back earlier Saves.</dd></dl>
+<footer>Workflow: English scenario &rarr; offline validation &rarr; live review &rarr; preview &rarr; authorized Save and independent verification.</footer></section>
+</main></body></html>

@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 2,
+  "context": { "org": "example-org", "principal": "example-user", "locale": "en_US" },
+  "objects": ["Account", "D_Defect__c", "D_Project__c", "D_Requirement__c"]
+}

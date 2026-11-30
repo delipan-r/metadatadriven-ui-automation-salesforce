@@ -1,0 +1,7 @@
+Test: Natural-language cutover: verify both project streams
+Create a completed Project named "NPL1123-Cutover Legacy".
+Create a Project named "NPL1123-Cutover Replacement" with status "In Progress".
+Create a Requirement named "NPL1123-Cutover Import" for Project "NPL1123-Cutover Replacement".
+Create a Requirement named "NPL1123-Cutover Archive" for Project "NPL1123-Cutover Legacy".
+Create a critical Defect named "NPL1123-Cutover Missing rows" for Requirement "NPL1123-Cutover Import".
+Set its description to "The import completes without copying all source rows; reconciliation totals differ."
