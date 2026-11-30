@@ -6,28 +6,85 @@ Write Salesforce Lightning workflows in controlled English, validate them offlin
 
 **Maintainer guide:** [Framework file reference](docs/framework-reference.md) explains every project file, traces each command and follows the included ten-step scenario from English to verification.
 
-## Quick start
+## Quick start: no Salesforce login
 
-Requires Node.js 24+ and npm. From the repository root:
+Install Node.js 24 or later with npm. From PowerShell in the repository root:
 
-```sh
-npm ci
-npm run validate -- metadata/inventory.example.json scenarios/headed/cutover-english-V1.txt
+```powershell
+npm.cmd ci
+npm.cmd run validate -- metadata/inventory.example.json scenarios/headed/cutover-english-V1.txt
 ```
 
 Expected: ten steps checked against the example inventory, plus its fingerprint. No credentials are needed.
 
-**Local setup for live runs:** Authorize Salesforce CLI as `dev-ui` for your approved test org and user. On a fresh clone copy `metadata/inventory.example.json` to `metadata/dev-ui.json`; replace the example `context.org`, `context.principal` and `context.locale` with the independently confirmed organization ID, user ID and locale. Create `metadata/dev-ui.origin.txt` with one line: the approved HTTPS My Domain origin (for example `https://YOUR-DOMAIN.my.salesforce.com`, no trailing slash). Both files and generated test plans are ignored by Git. Never include a login handoff URL, session ID or OAuth token.
+## Set up the live target
 
-Fetch the app's configured object names with `npm.cmd run metadata:app -- --org dev-ui --app Salesfroce_Demp_App --fixture metadata/dev-ui.json` (use your app's exact developer name). Live review reads field details separately. A fresh clone has no approved baseline: review the scenario with its test ID before any Save.
+**1. Authenticate and confirm the org.** Install Salesforce CLI. Replace the placeholder below with the approved HTTPS My Domain origin (no trailing slash), then sign in as the designated test user. Adjust `$sf` if the CLI is installed elsewhere.
 
-```sh
-npx playwright install chromium
-npm run typecheck
-npm test
+```powershell
+$sf = 'C:\Program Files\sf\bin\sf.cmd'
+$origin = 'https://YOUR-DOMAIN.my.salesforce.com'
+& $sf org login web --instance-url $origin --alias dev-ui
+& $sf data query --target-org dev-ui --query 'SELECT Id FROM Organization LIMIT 1'
 ```
 
-On Linux runners, install Chromium system dependencies as well (`npx playwright install --with-deps chromium`). Browser tests render local forms in headless Chromium; they do not use a Salesforce login.
+Check the returned `Id` against the org you are authorized to test. This query confirms connectivity and the organization ID, **not** the signed-in user ID or locale. Confirm those separately with your Salesforce administrator. Live review needs API and metadata access; browser Save also needs create and field permissions on the target objects.
+
+**2. Configure the local pins and browser.** Create the files only if missing; do not overwrite existing approvals:
+
+```powershell
+if (-not (Test-Path metadata/dev-ui.json)) {
+	Copy-Item metadata/inventory.example.json metadata/dev-ui.json
+}
+if (-not (Test-Path metadata/dev-ui.origin.txt)) {
+	Set-Content metadata/dev-ui.origin.txt -Value $origin -Encoding ascii
+}
+npx.cmd playwright install chromium
+```
+
+In `metadata/dev-ui.json`, set `context.org`, `context.principal`, and `context.locale` to the approved org ID, user ID, and locale. Check that `metadata/dev-ui.origin.txt` contains only the approved origin. Both files and generated plans are ignored by Git. Never use an authenticated handoff URL or token as the origin.
+
+## Run a scenario from PowerShell
+
+**1. Fetch object names.** After setup (and when the app tabs change), refresh the local inventory. `Salesfroce_Demp_App` is the example app's exact developer name; use the corresponding name for your app.
+
+```powershell
+npm.cmd run metadata:app -- --org dev-ui --app Salesfroce_Demp_App --fixture metadata/dev-ui.json
+```
+
+This writes configured object names to `metadata/dev-ui.json`. It does not retrieve field details or change Salesforce records.
+
+**2. Select the scenario and test ID.** The [V1 cutover](scenarios/headed/cutover-english-V1.txt) has **10 records**: three Projects, three Requirements, and four Defects. The [other cutover](scenarios/headed/cutover-english.txt) has five. For a new live test, make an English copy, give every record an unused name, update all parent references, and point both variables at your new file and ID **before review**.
+
+```powershell
+$scenario = 'scenarios/headed/cutover-english-V1.txt'
+$id = 'cutover-english-455'
+```
+
+**3. Validate offline, then review live.** Run each command only after the previous one succeeds.
+
+```powershell
+npm.cmd run validate -- metadata/dev-ui.json $scenario
+npm.cmd run review -- --scenario $scenario --test-id $id
+```
+
+Validation checks syntax and app membership without a connection. Review uses `dev-ui` to check the supplied fields, record-type picklist choices, and parent links against fresh metadata. Inspect the printed steps. A fresh clone has no baseline: the first successful review creates `test-plans/<test-id>.json` locally. Later reviews reuse an identical plan or refresh compatible label changes. Changed data, relationships, field kinds or target require review; do not edit the baseline to bypass that check. Neither command saves records.
+
+**4. Preview (optional, no Save).** Keep the same PowerShell window and variables:
+
+```powershell
+.\scripts\run-plan.ps1 -Scenario $scenario -TestId $id -Headed
+```
+
+`-Headed` shows Chromium. After checking all planned names for conflicts, the runner fills the **first form only** and cancels. It does not exercise later forms or Salesforce Save rules. If the example names already exist, preview stops too.
+
+**5. Save and verify (writes to Salesforce).** Run this **only** for an authorized test with unused names and an existing matching reviewed plan. Do not replay previously saved sample records.
+
+```powershell
+.\scripts\run-plan.ps1 -Scenario $scenario -TestId $id -Headed -Save
+```
+
+For each step, the runner saves once, takes the record ID from the detail URL **or** a matching create response, then independently reads the record via the API. It reports `Verified` only after every supplied value and parent ID matches. Verified records remain in the org. An uncertain Save stops the run: inspect Salesforce before retrying, and never delete records solely by name. Do not run parallel writers against the same data. Remove a leftover run lock only after confirming the process stopped and reconciling its writes.
 
 ## Authoring a scenario
 
@@ -42,18 +99,7 @@ Set its description to "Approval cannot be recorded."
 
 Use `Create an Account`, `Create a Project`, `Create a Requirement`, or `Create a Defect` with a quoted record name. Project status and Defect severity take quoted picklist values; `completed Project` and `critical Defect` are also supported. Link a Requirement to its Project or a Defect to its Requirement using the earlier record's type and exact quoted name. Use distinct names within each type. The runner does not search Salesforce for a parent by name: it uses the ID verified for that earlier step. Use the description instruction immediately after a Defect. Missing or ambiguous parents stop the run.
 
-From PowerShell, review every record, value and parent in plain English. The first command below is offline; the second uses live metadata and prepares the internal baseline for the test ID. Neither saves Salesforce records.
-
-```powershell
-$scenario = 'scenarios/headed/cutover-english-V1.txt'
-$id = 'cutover-english-455'
-npm.cmd run validate -- metadata/dev-ui.json $scenario
-npm.cmd run review -- --scenario $scenario --test-id $id
-```
-
-For a **new** live test, use unused record names in your English file and a new test ID. The example matches previously retained records, so do not replay it expecting new ones. After checking the live review, run ` .\scripts\run-plan.ps1 -Scenario $scenario -TestId $id -Headed -Save` from the repository root. Without `-Save`, the script previews only the first form. An English Save requires an existing matching baseline and fresh discovery; authors never edit the baseline.
-
-To discover metadata directly from an org already authorized via Salesforce CLI:
+To inspect live metadata **without creating a baseline**:
 
 ```powershell
 npm.cmd run discover -- --org dev-ui --scenario scenarios/headed/cutover-english-V1.txt
@@ -61,21 +107,16 @@ npm.cmd run discover -- --org dev-ui --scenario scenarios/headed/cutover-english
 
 Discovery reads the signed-in user's context, describes each distinct scenario object once, and requests UI API picklist values only for referenced picklists under the user's default record type. These responses stay in memory. The org user needs API access and permission to the objects. Discovery validates supplied fields, not all layout requirements or Salesforce validation rules. Text, lookup and single picklist metadata are supported; other requested types (such as Opportunity CloseDate) fail with the step and field type. Metadata support does not imply an implemented browser handler.
 
-Add `--test-id cutover-english-455` to compare against the included cutover plan. Plans contain target context, actions and data, record types and derived field hints (type and accessible label). Use approved test data, never secrets. Label changes refresh the plan atomically; unchanged plans are not rewritten. Changed steps, field kinds, data or target require review; use a new ID for a separately reviewed test. A per-ID lock rejects concurrent preparation; after an interruption, verify no preparation is running before removing a leftover lock or temporary file.
+The browser runner supports Master record types and requires explicit, unused record names. Use approved test data only: authored values are stored in the local baseline.
 
-## Run the generated plan
-
-From PowerShell at the repository root, with Salesforce CLI authorized as `dev-ui`:
+## Test the framework itself
 
 ```powershell
-.\scripts\run-plan.ps1 -Scenario scenarios/headed/cutover-english-V1.txt -TestId cutover-english-455 -Headed
+npm.cmd run typecheck
+npm.cmd test
 ```
 
-Pass both arguments for this example: the wrapper defaults to a different scenario and ID. It refreshes the plan from live metadata before launching Chromium. Without `-Save`, it fills the first form and cancels if preflight passes. For a separately reviewed English test with unused names, specify `-Scenario` and `-TestId` and opt in to writes with `-Save`. Do not run parallel writers from separate workspaces against the same data.
-
-The runner requires Master record types, explicit names not already present, and exact accessible field labels. It selects picklist values by API value and lookup options by record ID. After each Save it requires a record-detail URL and independently reads the record by ID to verify every supplied field. Unsupported Lightning markup or an unconfirmed Save stops the run; it never substitutes a same-name lookup result or retries Save. A preview does not test later steps or org validation rules.
-
-**Partial runs:** verified records are printed as they complete and remain in the org. If execution stops, inspect those records and the failed step in Salesforce before retrying. Do not delete records solely by matching their name. A leftover `test-plans/*.run.lock` after a process interruption must only be removed after confirming the process is stopped and reconciling any writes. A repeat run with existing names is refused, not treated as a successful replay.
+These are local regression checks, not live scenario execution. Browser tests use local forms and need Chromium but no Salesforce login. On Linux, install Chromium system dependencies with `npx playwright install --with-deps chromium`.
 
 ## Module boundaries
 
@@ -90,10 +131,12 @@ The runner requires Master record types, explicit names not already present, and
 
 ## Enterprise release gates still open
 
-Project license: [Apache License 2.0](LICENSE).
-
 1. Authenticate separate API and browser sessions with managed credentials. Bind environment policy to verified org identity and deny production writes by default. Never commit tokens or browser storage state.
 2. Validate layout-required fields before first Save and bind the browser session to the freshly discovered context. Never replay a plan after a failed refresh.
 3. Certify live Save transitions and field interactions across supported Lightning layouts, add date support, and implement automated interrupted-save reconciliation without persisting a ledger of live record IDs. Do not delete records of uncertain ownership.
 4. Certify multi-page workflows, permission boundaries, the 21st supported object without driver edits, 100 objects / 1,000 fields, API budgets and parallel isolation in approved environments. Fixtures do not substitute for client sandbox evidence.
 5. Deliver release pipelines, redacted reporting, retention policies, rollback and operator runbooks. Publish supported Salesforce releases and page types with measured reliability and performance thresholds.
+
+## License
+
+[Apache License 2.0](LICENSE)
