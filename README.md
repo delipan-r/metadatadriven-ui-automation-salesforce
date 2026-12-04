@@ -123,13 +123,11 @@ These are local regression checks, not live scenario execution. Browser tests us
 | `src/ui/` | Executes the prepared plan in Lightning: fills forms, resolves parent lookups by ID, and verifies saved fields. Preview cancels the first form. |
 | `tests/` | Contract, scenario and browser regressions. |
 
-## Enterprise release gates still open
+## What we want to do
 
-1. Authenticate separate API and browser sessions with managed credentials. Bind environment policy to verified org identity and deny production writes by default. Never commit tokens or browser storage state.
-2. Validate layout-required fields before first Save and bind the browser session to the freshly discovered context. Never replay a plan after a failed refresh.
-3. Certify live Save transitions and field interactions across supported Lightning layouts, add date support, and implement automated interrupted-save reconciliation without persisting a ledger of live record IDs. Do not delete records of uncertain ownership.
-4. Certify multi-page workflows, permission boundaries, the 21st supported object without driver edits, 100 objects / 1,000 fields, API budgets and parallel isolation in approved environments. Fixtures do not substitute for client sandbox evidence.
-5. Deliver release pipelines, redacted reporting, retention policies, rollback and operator runbooks. Publish supported Salesforce releases and page types with measured reliability and performance thresholds.
+- Reuse the same framework across Salesforce projects without maintaining a separate automation script or field catalog for each project.
+- Let teams express the same business intent in familiar wording while resolving it to one unambiguous plan.
+- Expand supported objects and workflows as projects need them, while preserving target checks, plan review, and verified saves.
 
 ## License
 
